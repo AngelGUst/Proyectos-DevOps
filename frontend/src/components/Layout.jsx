@@ -1,0 +1,51 @@
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
+import { LayoutDashboard, Users, ShieldCheck, FileText, Settings, LogOut, Stethoscope } from 'lucide-react';
+
+const nav = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/patients', label: 'Pacientes', icon: Users },
+  { to: '/passport', label: 'Pasaporte', icon: ShieldCheck },
+  { to: '/audit', label: 'Auditoría', icon: FileText },
+  { to: '/reports', label: 'Reportes', icon: FileText },
+  { to: '/admin', label: 'Administración', icon: Settings },
+];
+
+export default function Layout() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <div className="flex h-screen">
+      <aside className="w-64 bg-primary-dark text-white flex flex-col">
+        <div className="p-5 border-b border-white/10 flex items-center gap-2">
+          <Stethoscope className="w-7 h-7 text-primary-light" />
+          <div>
+            <div className="font-bold text-lg">MediLink MX</div>
+            <div className="text-xs text-white/60">Expediente Clínico</div>
+          </div>
+        </div>
+        <nav className="flex-1 p-3 space-y-1">
+          {nav.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={to} end={to === '/'}
+              className={({ isActive }) => `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition ${isActive ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>
+              <Icon className="w-4 h-4" /> {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="p-4 border-t border-white/10">
+          <div className="text-sm font-medium truncate">{user?.nombre || user?.rol}</div>
+          <div className="text-xs text-white/60 mb-3">{user?.rol}</div>
+          <button onClick={() => { logout(); navigate('/login'); }}
+            className="flex items-center gap-2 text-sm text-white/70 hover:text-white">
+            <LogOut className="w-4 h-4" /> Cerrar sesión
+          </button>
+        </div>
+      </aside>
+      <main className="flex-1 overflow-auto">
+        <div className="p-6 max-w-7xl mx-auto">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}
