@@ -1,0 +1,12 @@
+# Build / dependencias
+backend/target/
+node_modules/
+dist/
+# Entorno y secretos
+.env
+*.local
+# Editor / herramientas
+.vscode/
+.idea/
+.github/modernize/
+.claude/
