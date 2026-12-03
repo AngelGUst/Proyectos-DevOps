@@ -39,6 +39,14 @@ medilink:
   storage:
     path: ${STORAGE_PATH:/data/attachments}
 
+mirror:
+  mysql:
+    enabled: ${MYSQL_MIRROR_ENABLED:false}
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:medilink}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    user: ${MYSQL_USER:medilink}
+    password: ${MYSQL_PASS:medilink}
+    interval-ms: 15000
+
 logging:
   level:
     com.medilink: INFO
