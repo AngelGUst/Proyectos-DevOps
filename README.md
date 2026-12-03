@@ -24,6 +24,17 @@ Usuarios de demostración (tenant `11111111-1111-1111-1111-111111111111`, contra
 - `admin@demo.mx` (ADMIN_CLINICA)
 - `auditor@demo.mx` (AUDITOR)
 
+## Bases de datos
+
+- **PostgreSQL 16** (puerto 5432): base principal de la aplicación (JPA + Flyway).
+- **MySQL 8.4** (puerto 3306): segunda base; el backend replica en ella todos los datos de PostgreSQL cada 15 s
+  (`MysqlMirrorService`, se activa con `MYSQL_MIRROR_ENABLED=true`). Credenciales: `medilink` / `medilink`.
+
+## PWA
+
+El frontend es una PWA instalable (`manifest.webmanifest`, `sw.js`, íconos) y muestra un aviso cuando el
+dispositivo está fuera de línea. El service worker solo se registra en el build de producción y nunca cachea `/api`.
+
 ## Desarrollo local
 
 Backend:
