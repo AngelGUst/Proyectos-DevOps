@@ -17,6 +17,23 @@ services:
       timeout: 5s
       retries: 5
 
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: medilink
+      MYSQL_USER: medilink
+      MYSQL_PASSWORD: medilink
+      MYSQL_ROOT_PASSWORD: medilink-root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysqldata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -pmedilink-root"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   backend:
     build: ./backend
     environment:
@@ -25,12 +42,20 @@ services:
       DB_NAME: medilink
       DB_USER: medilink
       DB_PASS: medilink
+      MYSQL_MIRROR_ENABLED: "true"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DB: medilink
+      MYSQL_USER: medilink
+      MYSQL_PASS: medilink
       JWT_SECRET: medilink-super-secret-key-change-in-prod-please-32chars-min
       CORS_ORIGINS: http://localhost:3000,http://localhost
     ports:
       - "8080:8080"
     depends_on:
       db:
+        condition: service_healthy
+      mysql:
         condition: service_healthy
 
   frontend:
@@ -42,3 +67,4 @@ services:
 
 volumes:
   pgdata:
+  mysqldata:
