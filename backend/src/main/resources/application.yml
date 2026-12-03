@@ -2,18 +2,21 @@ spring:
   application:
     name: medilink-backend
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:medilink}
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:medilink}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&characterEncoding=UTF-8
     username: ${DB_USER:medilink}
     password: ${DB_PASS:medilink}
-    driver-class-name: org.postgresql.Driver
+    driver-class-name: com.mysql.cj.jdbc.Driver
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none
     show-sql: false
     properties:
       hibernate:
         format_sql: true
-        dialect: org.hibernate.dialect.PostgreSQLDialect
+        jdbc:
+          time_zone: UTC
+        type:
+          preferred_uuid_jdbc_type: CHAR
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -38,14 +41,6 @@ medilink:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:3000}
   storage:
     path: ${STORAGE_PATH:/data/attachments}
-
-mirror:
-  mysql:
-    enabled: ${MYSQL_MIRROR_ENABLED:false}
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DB:medilink}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-    user: ${MYSQL_USER:medilink}
-    password: ${MYSQL_PASS:medilink}
-    interval-ms: 15000
 
 logging:
   level:
