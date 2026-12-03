@@ -1,6 +1,6 @@
 # MediLink MX — SaaS de Expediente Clínico Electrónico Multi-tenant
 
-Stack: React (Vite) + Spring Boot 3 + PostgreSQL, orquestado con Docker.
+Stack: React (Vite) + Spring Boot 3 + MySQL 8, orquestado con Docker.
 
 ## Ejecutar con Docker
 
@@ -24,11 +24,10 @@ Usuarios de demostración (tenant `11111111-1111-1111-1111-111111111111`, contra
 - `admin@demo.mx` (ADMIN_CLINICA)
 - `auditor@demo.mx` (AUDITOR)
 
-## Bases de datos
+## Base de datos
 
-- **PostgreSQL 16** (puerto 5432): base principal de la aplicación (JPA + Flyway).
-- **MySQL 8.4** (puerto 3306): segunda base; el backend replica en ella todos los datos de PostgreSQL cada 15 s
-  (`MysqlMirrorService`, se activa con `MYSQL_MIRROR_ENABLED=true`). Credenciales: `medilink` / `medilink`.
+**MySQL 8.4** (puerto 3306) es la única base de datos. El esquema y los datos iniciales los crea Flyway
+(`backend/src/main/resources/db/migration`). Credenciales por defecto: `medilink` / `medilink`.
 
 ## PWA
 
