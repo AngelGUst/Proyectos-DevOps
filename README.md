@@ -23,6 +23,14 @@ Usuarios de demostración (tenant `11111111-1111-1111-1111-111111111111`, contra
 - `recepcion@demo.mx` (RECEPCION)
 - `admin@demo.mx` (ADMIN_CLINICA)
 - `auditor@demo.mx` (AUDITOR)
+- `pediatria@demo.mx`, `ginecologia@demo.mx` (MEDICO)
+
+Otros tenants de demostración (contraseña `Admin123!`):
+- Hospital del Norte (`aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1`): `admin@hnorte.mx`, `medico@hnorte.mx`
+- Consultorio Dr. Pérez (`aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2`): `medico@consultorioperez.mx`
+
+La migración `V4__seed_datos_demo.sql` carga datos ficticios: pacientes, notas clínicas, diagnósticos CIE-10,
+recetas, signos vitales, sucursales, suscripciones y bitácora de auditoría.
 
 ## Base de datos
 
