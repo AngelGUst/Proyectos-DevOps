@@ -10,3 +10,9 @@ dist/
 .idea/
 .github/modernize/
 .claude/
+
+# Volcados de la JVM
+hs_err_pid*.log
+# Proyecto independiente (tiene su propio repositorio)
+pmng/
+pmng.zip

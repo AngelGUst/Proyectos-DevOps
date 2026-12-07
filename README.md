@@ -1,12 +1,15 @@
 # MediLink MX — SaaS de Expediente Clínico Electrónico Multi-tenant
 
-Stack: React (Vite) + Spring Boot 3 + PostgreSQL, orquestado con Docker.
+Stack: React (Vite) + Spring Boot 3 + MySQL 8, orquestado con Docker.
 
 ## Ejecutar con Docker
 
 ```bash
+cp .env.example .env   # ajusta contraseñas y JWT_SECRET
 docker compose up -d --build
 ```
+
+Los puertos, credenciales y secretos se toman de `.env` (no se versiona).
 
 - Frontend: http://localhost:3000
 - Backend API: http://localhost:8080/api
@@ -23,6 +26,24 @@ Usuarios de demostración (tenant `11111111-1111-1111-1111-111111111111`, contra
 - `recepcion@demo.mx` (RECEPCION)
 - `admin@demo.mx` (ADMIN_CLINICA)
 - `auditor@demo.mx` (AUDITOR)
+- `pediatria@demo.mx`, `ginecologia@demo.mx` (MEDICO)
+
+Otros tenants de demostración (contraseña `Admin123!`):
+- Hospital del Norte (`aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1`): `admin@hnorte.mx`, `medico@hnorte.mx`
+- Consultorio Dr. Pérez (`aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2`): `medico@consultorioperez.mx`
+
+La migración `V4__seed_datos_demo.sql` carga datos ficticios: pacientes, notas clínicas, diagnósticos CIE-10,
+recetas, signos vitales, sucursales, suscripciones y bitácora de auditoría.
+
+## Base de datos
+
+**MySQL 8.4** (puerto 3306) es la única base de datos. El esquema y los datos iniciales los crea Flyway
+(`backend/src/main/resources/db/migration`). Credenciales por defecto: `medilink` / `medilink`.
+
+## PWA
+
+El frontend es una PWA instalable (`manifest.webmanifest`, `sw.js`, íconos) y muestra un aviso cuando el
+dispositivo está fuera de línea. El service worker solo se registra en el build de producción y nunca cachea `/api`.
 
 ## Desarrollo local
 

@@ -4,6 +4,10 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install
 COPY . .
+# Ruta base y URL de la API detras del proxy inverso; Vite las hornea en el build.
+ARG VITE_BASE_PATH=/
+ARG VITE_API_URL=/api
+ENV VITE_BASE_PATH=${VITE_BASE_PATH} VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
 FROM nginx:alpine
