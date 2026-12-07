@@ -1,5 +1,6 @@
 package com.medilink.auth;
 
+import jakarta.validation.Valid;
 import com.medilink.common.Role;
 import com.medilink.config.TenantContext;
 import com.medilink.security.JwtService;
@@ -27,12 +28,12 @@ public class AuthController {
     }
 
     @PostMapping("/register-tenant")
-    public ResponseEntity<?> registerTenant(@RequestBody Map<String,Object> body) {
-        String nombre = (String) body.get("nombreClinica");
-        String rfc = (String) body.get("rfc");
-        String adminNombre = (String) body.get("adminNombre");
-        String email = (String) body.get("email");
-        String password = (String) body.get("password");
+    public ResponseEntity<?> registerTenant(@Valid @RequestBody RegistroClinicaRequest body) {
+        String nombre = body.nombreClinica();
+        String rfc = body.rfc();
+        String adminNombre = body.adminNombre();
+        String email = body.email();
+        String password = body.password();
 
         Tenant tenant = Tenant.builder().nombre(nombre).rfc(rfc).plan("BASICO")
                 .modulosActivos("ECE,PASAPORTE,AUDITORIA").estado("ACTIVO").build();
@@ -53,10 +54,10 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody Map<String,Object> body) {
-        String email = (String) body.get("email");
-        String password = (String) body.get("password");
-        String tenantIdStr = (String) body.get("tenantId");
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest body) {
+        String email = body.email();
+        String password = body.password();
+        String tenantIdStr = body.tenantId();
 
         User user = null;
         if (tenantIdStr != null && !tenantIdStr.isBlank()) {
