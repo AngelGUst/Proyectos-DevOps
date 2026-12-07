@@ -1,55 +1,68 @@
 package com.medilink.user;
 
 import com.medilink.common.Role;
+import com.medilink.security.Acceso;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/users")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA')")
 public class UserController {
     private final UserRepository repo;
     private final PasswordEncoder encoder;
-    public UserController(UserRepository r, PasswordEncoder e) { this.repo = r; this.encoder = e; }
+    private final Acceso acceso;
+    public UserController(UserRepository r, PasswordEncoder e, Acceso a) { this.repo = r; this.encoder = e; this.acceso = a; }
 
     @GetMapping
     public List<User> list() {
-        UUID tenantId = com.medilink.config.TenantContext.get();
-        if (tenantId == null) return repo.findAll();
-        return repo.findByTenantId(tenantId);
+        if (acceso.esSuperAdmin()) return repo.findAll();
+        return repo.findByTenantId(acceso.tenant());
     }
 
     @PostMapping
-    public User create(@RequestBody Map<String,Object> body) {
-        UUID tenantId = com.medilink.config.TenantContext.get();
+    public User create(@Valid @RequestBody UsuarioRequest body) {
+        exigirPuedeAsignar(body.rol());
         User u = User.builder()
-            .tenantId(tenantId)
-            .nombre((String) body.get("nombre"))
-            .correo((String) body.get("correo"))
-            .passwordHash(encoder.encode((String) body.getOrDefault("password","ChangeMe123!")))
-            .rol(Role.valueOf((String) body.getOrDefault("rol","MEDICO")))
-            .cedula((String) body.get("cedula"))
+            .tenantId(acceso.tenant())
+            .nombre(body.nombre())
+            .correo(body.correo())
+            .passwordHash(encoder.encode(body.password()))
+            .rol(body.rol())
+            .cedula(body.cedula())
             .activo(true)
             .build();
         return repo.save(u);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> update(@PathVariable UUID id, @RequestBody Map<String,Object> body) {
+    public ResponseEntity<User> update(@PathVariable UUID id, @Valid @RequestBody UsuarioUpdateRequest body) {
         return repo.findById(id).map(u -> {
-            if (body.containsKey("nombre")) u.setNombre((String) body.get("nombre"));
-            if (body.containsKey("rol")) u.setRol(Role.valueOf((String) body.get("rol")));
-            if (body.containsKey("activo")) u.setActivo((Boolean) body.get("activo"));
-            if (body.containsKey("cedula")) u.setCedula((String) body.get("cedula"));
+            acceso.exigirTenant(u.getTenantId());
+            if (body.nombre() != null) u.setNombre(body.nombre());
+            if (body.rol() != null) { exigirPuedeAsignar(body.rol()); u.setRol(body.rol()); }
+            if (body.activo() != null) u.setActivo(body.activo());
+            if (body.cedula() != null) u.setCedula(body.cedula());
             return ResponseEntity.ok(repo.save(u));
         }).orElse(ResponseEntity.notFound().build());
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable UUID id) {
-        return repo.findById(id).map(u -> { u.setActivo(false); repo.save(u); return ResponseEntity.noContent().build(); })
-                .orElse(ResponseEntity.notFound().build());
+        return repo.findById(id).map(u -> {
+            acceso.exigirTenant(u.getTenantId());
+            u.setActivo(false); repo.save(u); return ResponseEntity.noContent().build();
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    private void exigirPuedeAsignar(Role rol) {
+        if (rol == Role.SUPER_ADMIN && !acceso.esSuperAdmin()) {
+            throw new AccessDeniedException("Solo un superadministrador asigna ese rol");
+        }
     }
 }

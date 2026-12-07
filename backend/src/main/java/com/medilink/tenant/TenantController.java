@@ -1,46 +1,68 @@
 package com.medilink.tenant;
 
-import com.medilink.config.TenantContext;
+import com.medilink.security.Acceso;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
-
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/tenants")
 public class TenantController {
     private final TenantRepository repo;
     private final SucursalRepository sucursales;
-    public TenantController(TenantRepository r, SucursalRepository s) { this.repo = r; this.sucursales = s; }
+    private final Acceso acceso;
+    public TenantController(TenantRepository r, SucursalRepository s, Acceso a) { this.repo = r; this.sucursales = s; this.acceso = a; }
 
     @GetMapping
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public List<Tenant> list() { return repo.findAll(); }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Tenant> get(@PathVariable UUID id) { return repo.findById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build()); }
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA')")
+    public ResponseEntity<Tenant> get(@PathVariable UUID id) {
+        acceso.exigirTenant(id);
+        return repo.findById(id).map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
 
     @PostMapping
-    public Tenant create(@RequestBody Tenant t) { return repo.save(t); }
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public Tenant create(@Valid @RequestBody ClinicaRequest t) {
+        return repo.save(Tenant.builder()
+                .nombre(t.nombre())
+                .rfc(t.rfc())
+                .plan(t.plan() != null ? t.plan() : "BASICO")
+                .modulosActivos(t.modulosActivos())
+                .estado(t.estado() != null ? t.estado() : "ACTIVO")
+                .logoUrl(t.logoUrl())
+                .build());
+    }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Tenant> update(@PathVariable UUID id, @RequestBody Tenant t) {
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Tenant> update(@PathVariable UUID id, @Valid @RequestBody ClinicaRequest t) {
         return repo.findById(id).map(existing -> {
-            existing.setNombre(t.getNombre());
-            existing.setPlan(t.getPlan());
-            existing.setModulosActivos(t.getModulosActivos());
-            existing.setEstado(t.getEstado());
-            existing.setLogoUrl(t.getLogoUrl());
+            existing.setNombre(t.nombre());
+            existing.setPlan(t.plan());
+            existing.setModulosActivos(t.modulosActivos());
+            existing.setEstado(t.estado());
+            existing.setLogoUrl(t.logoUrl());
             return ResponseEntity.ok(repo.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/sucursales")
-    public List<Sucursal> sucursales(@PathVariable UUID id) { return sucursales.findByTenantId(id); }
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA')")
+    public List<Sucursal> sucursales(@PathVariable UUID id) {
+        acceso.exigirTenant(id);
+        return sucursales.findByTenantId(id);
+    }
 
     @PostMapping("/{id}/sucursales")
-    public Sucursal addSucursal(@PathVariable UUID id, @RequestBody Sucursal s) {
-        s.setTenantId(id);
-        return sucursales.save(s);
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA')")
+    public Sucursal addSucursal(@PathVariable UUID id, @Valid @RequestBody SucursalRequest s) {
+        acceso.exigirTenant(id);
+        return sucursales.save(Sucursal.builder().tenantId(id).nombre(s.nombre()).direccion(s.direccion()).build());
     }
 }

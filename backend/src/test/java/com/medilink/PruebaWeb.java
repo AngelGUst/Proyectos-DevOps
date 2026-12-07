@@ -2,6 +2,7 @@ package com.medilink;
 
 import com.medilink.common.Role;
 import com.medilink.config.SecurityConfig;
+import com.medilink.security.Acceso;
 import com.medilink.security.JwtService;
 import com.medilink.user.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.UUID;
 
 /** Base de las pruebas web: seguridad real con tokens firmados por JwtService. */
-@Import({SecurityConfig.class, JwtService.class})
+@Import({SecurityConfig.class, JwtService.class, Acceso.class})
 public abstract class PruebaWeb {
     protected static final UUID TENANT_A = UUID.fromString("aaaaaaaa-0000-0000-0000-000000000001");
     protected static final UUID TENANT_B = UUID.fromString("bbbbbbbb-0000-0000-0000-000000000002");
