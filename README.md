@@ -5,8 +5,11 @@ Stack: React (Vite) + Spring Boot 3 + MySQL 8, orquestado con Docker.
 ## Ejecutar con Docker
 
 ```bash
+cp .env.example .env   # ajusta contraseñas y JWT_SECRET
 docker compose up -d --build
 ```
+
+Los puertos, credenciales y secretos se toman de `.env` (no se versiona).
 
 - Frontend: http://localhost:3000
 - Backend API: http://localhost:8080/api
