@@ -1,3 +1,6 @@
+// Pipeline de MediLink MX.
+// Hay un job de Jenkins por entorno: medilink-test (rama test) y medilink-prod (rama prod).
+// El entorno se toma de la rama; main y develop nunca se despliegan.
 pipeline {
     agent any
 
@@ -8,133 +11,116 @@ pipeline {
     }
 
     environment {
-        COMPOSE_PROJECT_NAME = 'medilink'
-        COMPOSE_FILE         = 'docker-compose.yml'
-        // Credencial de Jenkins de tipo "Secret file" cuyo contenido es el .env
-        // (Jenkins la expone como la ruta de un archivo temporal)
-        ENV_FILE             = credentials('medilink-env')
+        COMPOSE_FILE = 'docker-compose.deploy.yml'
     }
 
     stages {
-        stage('Validar entorno') {
+        stage('Preparar entorno') {
             steps {
-                echo 'Validando Docker, Compose y el archivo de variables ...'
+                script {
+                    env.ENTORNO = (env.GIT_BRANCH ?: '').replaceFirst('^origin/', '')
+                    if (!(env.ENTORNO in ['test', 'prod'])) {
+                        error("La rama '${env.ENTORNO}' no se despliega. Solo test y prod.")
+                    }
+                    env.COMPOSE_PROJECT_NAME = "medilink-${env.ENTORNO}"
+                    echo "Entorno de despliegue: ${env.ENTORNO}"
+                }
+            }
+        }
+
+        stage('Compilar y probar backend') {
+            steps {
                 sh '''
                     set -e
-                    docker --version
-                    docker compose version
-
-                    test -f "$COMPOSE_FILE"
-                    test -n "$ENV_FILE" && test -f "$ENV_FILE"
-
-                    # Valida que la interpolacion de variables del .env resuelva bien
-                    docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                        --env-file "$ENV_FILE" config --quiet
-
-                    echo "Configuracion de Docker Compose valida."
+                    docker run --rm -v "$PWD/backend":/app -v maven-repo:/root/.m2 -w /app \
+                        maven:3.9.9-eclipse-temurin-17 mvn -B -q test
                 '''
+            }
+        }
+
+        stage('Validar entorno') {
+            steps {
+                withCredentials([file(credentialsId: "medilink-${env.ENTORNO}-env", variable: 'ENV_FILE')]) {
+                    sh '''
+                        set -e
+                        docker --version
+                        docker compose version
+                        docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" config --quiet
+                        echo "Configuracion de Docker Compose valida."
+                    '''
+                }
             }
         }
 
         stage('Parar servicios') {
             steps {
-                echo 'Deteniendo contenedores ...'
-                sh '''
-                    set -e
-                    docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                        --env-file "$ENV_FILE" down --remove-orphans
-                '''
+                withCredentials([file(credentialsId: "medilink-${env.ENTORNO}-env", variable: 'ENV_FILE')]) {
+                    sh 'docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" down --remove-orphans'
+                }
             }
         }
 
         stage('Eliminar imagenes antiguas') {
             steps {
-                echo 'Eliminando imagenes antiguas ...'
-                sh '''
-                    set -e
-                    IMAGES=$(docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                        --env-file "$ENV_FILE" config --images | sort -u)
-
-                    for IMAGE in $IMAGES; do
-                        echo "Eliminando imagen: $IMAGE"
-                        docker rmi "$IMAGE" || true
-                    done
-                '''
+                withCredentials([file(credentialsId: "medilink-${env.ENTORNO}-env", variable: 'ENV_FILE')]) {
+                    sh '''
+                        IMAGES=$(docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" config --images | sort -u)
+                        for IMAGE in $IMAGES; do
+                            echo "Eliminando imagen: $IMAGE"
+                            docker rmi "$IMAGE" || true
+                        done
+                    '''
+                }
             }
         }
 
         stage('Construir imagenes') {
             steps {
-                echo 'Creando imagenes nuevas ...'
-                sh '''
-                    set -e
-                    docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                        --env-file "$ENV_FILE" build --no-cache --pull
-                '''
+                withCredentials([file(credentialsId: "medilink-${env.ENTORNO}-env", variable: 'ENV_FILE')]) {
+                    sh 'docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" build --pull'
+                }
             }
         }
 
         stage('Levantar servicios') {
             steps {
-                echo 'Levantando contenedores ...'
-                sh '''
-                    set -e
-                    docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                        --env-file "$ENV_FILE" up -d --remove-orphans
-                '''
+                withCredentials([file(credentialsId: "medilink-${env.ENTORNO}-env", variable: 'ENV_FILE')]) {
+                    sh 'docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --remove-orphans'
+                }
             }
         }
 
         stage('Verificar servicios') {
             steps {
-                echo 'Verificando estado de los servicios ...'
-                sh '''
-                    set -e
-                    . "$ENV_FILE"
-
-                    docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                        --env-file "$ENV_FILE" ps
-
-                    if command -v curl >/dev/null 2>&1; then
+                withCredentials([file(credentialsId: "medilink-${env.ENTORNO}-env", variable: 'ENV_FILE')]) {
+                    sh '''
+                        set -e
+                        . "$ENV_FILE"
+                        docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" ps
+                        # Se verifica a traves del proxy inverso, igual que desde fuera del servidor.
                         for i in $(seq 1 30); do
-                            if curl -fsS "http://localhost:${ENV_SERVER_PORT}/api/v3/api-docs" >/dev/null 2>&1; then
-                                echo "Backend disponible en el puerto ${ENV_SERVER_PORT}."
+                            if curl -fsSk "https://localhost${ENV_API_BASE}/v3/api-docs" >/dev/null 2>&1; then
+                                echo "Backend disponible en ${ENV_API_BASE}/"
                                 exit 0
                             fi
                             echo "Esperando al backend... (${i}/30)"
                             sleep 5
                         done
-
                         echo "El backend no respondio a tiempo."
-                        docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                            --env-file "$ENV_FILE" logs --tail=100 backend
+                        docker logs --tail=100 "${ENTORNO}-medilink-backend"
                         exit 1
-                    else
-                        echo "curl no esta disponible; se omite la verificacion HTTP."
-                    fi
-                '''
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'Ejecucion del pipeline finalizada correctamente.'
+            echo "Despliegue de ${env.ENTORNO} finalizado correctamente."
         }
-
         failure {
-            echo 'Error durante la ejecucion. Mostrando logs de los contenedores ...'
-            sh '''
-                . "$ENV_FILE" || true
-                docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                    --env-file "$ENV_FILE" ps || true
-                docker compose -p "$COMPOSE_PROJECT_NAME" -f "$COMPOSE_FILE" \
-                    --env-file "$ENV_FILE" logs --tail=100 || true
-            '''
-        }
-
-        always {
-            echo 'Pipeline terminado.'
+            echo 'Error durante la ejecucion. Revisa los logs de la etapa que fallo.'
         }
     }
 }

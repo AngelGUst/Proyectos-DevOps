@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Stethoscope } from 'lucide-react';
 
@@ -50,9 +50,9 @@ export default function Login() {
           </button>
         </form>
         <div className="mt-4 text-sm text-center">
-          <a href="/register" className="text-primary hover:underline">Registrar nueva clínica</a>
+          <Link to="/register" className="text-primary hover:underline">Registrar nueva clínica</Link>
           {' · '}
-          <a href="/portal" className="text-primary hover:underline">Portal del paciente</a>
+          <Link to="/portal" className="text-primary hover:underline">Portal del paciente</Link>
         </div>
       </div>
     </div>
