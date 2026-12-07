@@ -2,6 +2,7 @@ package com.medilink.user;
 
 import com.medilink.common.Role;
 import com.medilink.tenant.Tenant;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.Instant;
@@ -25,6 +26,7 @@ public class User {
     private String correo;
 
     @Column(nullable = false)
+    @JsonIgnore
     private String passwordHash;
 
     @Enumerated(EnumType.STRING)
@@ -34,6 +36,7 @@ public class User {
     private String cedula;
     @Builder.Default
     private boolean twoFaEnabled = false;
+    @JsonIgnore
     private String twoFaSecret;
     @Builder.Default
     private int failedAttempts = 0;

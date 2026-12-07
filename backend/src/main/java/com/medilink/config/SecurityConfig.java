@@ -7,6 +7,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -26,12 +27,18 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    @Value("${medilink.cors.allowed-origins}")
+    private String origenesPermitidos;
 
     @Bean
     public PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(); }
@@ -46,6 +53,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .anyRequest().authenticated()
             )
+            .exceptionHandling(e -> e.authenticationEntryPoint(
+                (req, res, ex) -> res.sendError(HttpServletResponse.SC_UNAUTHORIZED)))
             .addFilterBefore(new JwtFilter(jwtService, userRepo), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
@@ -53,7 +62,8 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsSource() {
         CorsConfiguration c = new CorsConfiguration();
-        c.setAllowedOriginPatterns(List.of("*"));
+        c.setAllowedOrigins(Arrays.stream(origenesPermitidos.split(","))
+                .map(String::trim).filter(o -> !o.isEmpty()).toList());
         c.setAllowedMethods(List.of("GET","POST","PUT","DELETE","PATCH","OPTIONS"));
         c.setAllowedHeaders(List.of("*"));
         c.setAllowCredentials(true);
@@ -82,6 +92,10 @@ public class SecurityConfig {
                     TenantContext.set(tenantId);
                     var auth = new UsernamePasswordAuthenticationToken(userId, null,
                             List.of(new SimpleGrantedAuthority("ROLE_" + role)));
+                    Map<String, String> datos = new HashMap<>();
+                    datos.put("email", claims.get("email", String.class));
+                    datos.put("role", role);
+                    auth.setDetails(datos);
                     SecurityContextHolder.getContext().setAuthentication(auth);
                 } catch (Exception e) {
                     // invalid token -> leave unauthenticated
