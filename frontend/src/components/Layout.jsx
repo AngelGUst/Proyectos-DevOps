@@ -1,14 +1,15 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { LayoutDashboard, Users, ShieldCheck, FileText, Settings, LogOut, Stethoscope } from 'lucide-react';
+import { puede } from '../permisos';
 
 const nav = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/patients', label: 'Pacientes', icon: Users },
-  { to: '/passport', label: 'Pasaporte', icon: ShieldCheck },
-  { to: '/audit', label: 'Auditoría', icon: FileText },
-  { to: '/reports', label: 'Reportes', icon: FileText },
-  { to: '/admin', label: 'Administración', icon: Settings },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, clave: 'dashboard' },
+  { to: '/patients', label: 'Pacientes', icon: Users, clave: 'patients' },
+  { to: '/passport', label: 'Pasaporte', icon: ShieldCheck, clave: 'passport' },
+  { to: '/audit', label: 'Auditoría', icon: FileText, clave: 'audit' },
+  { to: '/reports', label: 'Reportes', icon: FileText, clave: 'reports' },
+  { to: '/admin', label: 'Administración', icon: Settings, clave: 'admin' },
 ];
 
 export default function Layout() {
@@ -25,7 +26,7 @@ export default function Layout() {
           </div>
         </div>
         <nav className="flex-1 p-3 space-y-1">
-          {nav.map(({ to, label, icon: Icon }) => (
+          {nav.filter((n) => puede(user?.rol, n.clave)).map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === '/'}
               className={({ isActive }) => `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition ${isActive ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>
               <Icon className="w-4 h-4" /> {label}

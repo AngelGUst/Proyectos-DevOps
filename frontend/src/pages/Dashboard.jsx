@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { puede } from '../permisos';
 import { Users, FileText, ShieldCheck, Activity } from 'lucide-react';
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [stats, setStats] = useState({ pacientes: 0, recetas: 0 });
   useEffect(() => {
+    if (!puede(user?.rol, 'reports')) return;
     api.get('/reports/operativo').then((r) => setStats(r.data)).catch(() => {});
-  }, []);
+  }, [user?.rol]);
 
   const cards = [
     { label: 'Pacientes', value: stats.pacientes ?? 0, icon: Users, color: 'text-primary' },

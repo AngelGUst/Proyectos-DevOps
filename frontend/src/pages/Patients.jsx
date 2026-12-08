@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { puede } from '../permisos';
 import { Plus, Search } from 'lucide-react';
 
 export default function Patients() {
+  const { user } = useAuth();
+  const puedeCrear = puede(user?.rol, 'crearPaciente');
   const [patients, setPatients] = useState([]);
   const [q, setQ] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -26,9 +30,11 @@ export default function Patients() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold">Pacientes</h1>
+        {puedeCrear && (
         <button onClick={() => setShowForm(!showForm)} className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark">
           <Plus className="w-4 h-4" /> Nuevo paciente
         </button>
+        )}
       </div>
 
       <form onSubmit={search} className="mb-4 flex gap-2">
@@ -36,7 +42,7 @@ export default function Patients() {
         <button className="bg-gray-100 px-4 rounded-lg"><Search className="w-4 h-4" /></button>
       </form>
 
-      {showForm && (
+      {showForm && puedeCrear && (
         <form onSubmit={create} className="bg-white rounded-xl shadow p-5 mb-6 grid grid-cols-1 md:grid-cols-2 gap-3">
           {[
             ['nombre', 'Nombre', 'text', true],
