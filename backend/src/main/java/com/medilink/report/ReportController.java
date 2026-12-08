@@ -3,11 +3,13 @@ package com.medilink.report;
 import com.medilink.clinical.RecetaRepository;
 import com.medilink.config.TenantContext;
 import com.medilink.patient.PatientRepository;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
 @RestController
 @RequestMapping("/reports")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA','AUDITOR')")
 public class ReportController {
     private final PatientRepository patients;
     private final RecetaRepository recetas;
