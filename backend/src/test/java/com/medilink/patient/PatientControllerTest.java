@@ -54,6 +54,21 @@ class PatientControllerTest extends PruebaWeb {
     }
 
     @Test
+    void paciente_consultaSuFichaSinConocerSuId_200() throws Exception {
+        Patient p = paciente(TENANT_A, "ana@correo.mx");
+        when(repo.findFirstByTenantIdAndCorreoIgnoreCase(TENANT_A, "ana@correo.mx")).thenReturn(Optional.of(p));
+        mvc.perform(get("/patients/me").header("Authorization", token(Role.PACIENTE, TENANT_A, "ana@correo.mx")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(p.getId().toString()));
+    }
+
+    @Test
+    void medico_noUsaPatientsMe_403() throws Exception {
+        mvc.perform(get("/patients/me").header("Authorization", token(Role.MEDICO)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void paciente_noPuedeListarPacientes_403() throws Exception {
         mvc.perform(get("/patients").header("Authorization", token(Role.PACIENTE, TENANT_A, "ana@correo.mx")))
                 .andExpect(status().isForbidden());

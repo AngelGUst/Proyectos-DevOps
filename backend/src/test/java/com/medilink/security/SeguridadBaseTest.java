@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(UserController.class)
 class SeguridadBaseTest extends PruebaWeb {
+    @org.springframework.boot.test.mock.mockito.MockBean com.medilink.tenant.TenantRepository tenantRepository;
 
     @Test
     void sinToken_responde401() throws Exception {

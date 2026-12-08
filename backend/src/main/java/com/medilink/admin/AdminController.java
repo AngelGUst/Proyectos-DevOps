@@ -27,6 +27,31 @@ public class AdminController {
                 .modulos(p.modulos()).precioMensual(p.precioMensual()).build());
     }
 
+    @PutMapping("/plans/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<Plan> updatePlan(@PathVariable UUID id, @Valid @RequestBody PlanRequest p) {
+        return plans.findById(id).map(plan -> {
+            plan.setNombre(p.nombre());
+            plan.setMaxMedicos(p.maxMedicos());
+            plan.setModulos(p.modulos());
+            plan.setPrecioMensual(p.precioMensual());
+            return ResponseEntity.ok(plans.save(plan));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    /** Un plan con clínicas suscritas no se borra: primero hay que cambiarlas de plan. */
+    @DeleteMapping("/plans/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<?> deletePlan(@PathVariable UUID id) {
+        Plan plan = plans.findById(id).orElse(null);
+        if (plan == null) return ResponseEntity.notFound().build();
+        if (subs.existsByPlanId(id)) {
+            return ResponseEntity.status(409).body(Map.of("error", "El plan tiene clínicas suscritas; cámbialas de plan antes de borrarlo"));
+        }
+        plans.delete(plan);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/subscription")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA')")
     public ResponseEntity<Suscripcion> subscription() {

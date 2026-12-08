@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(UserController.class)
 class UserControllerTest extends PruebaWeb {
+    @org.springframework.boot.test.mock.mockito.MockBean com.medilink.tenant.TenantRepository tenantRepository;
 
     private static final String NUEVO = "{\"nombre\":\"Ana\",\"correo\":\"ana@clinica.mx\",\"password\":\"Segura123!\",\"rol\":\"%s\"}";
 

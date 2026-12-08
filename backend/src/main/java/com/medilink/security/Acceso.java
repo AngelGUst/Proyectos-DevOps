@@ -36,6 +36,10 @@ public class Acceso {
         return TenantContext.get();
     }
 
+    public String correo() {
+        return dato("email");
+    }
+
     public String rol() {
         return dato("role");
     }

@@ -31,6 +31,14 @@ public class PatientController {
         return res;
     }
 
+    /** El paciente con sesión consulta su propia ficha sin conocer su id (se busca por su correo). */
+    @GetMapping("/me")
+    @PreAuthorize("hasRole('PACIENTE')")
+    public ResponseEntity<Patient> me() {
+        return repo.findFirstByTenantIdAndCorreoIgnoreCase(acceso.tenant(), acceso.correo())
+                .map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA','MEDICO','ENFERMERIA','RECEPCION','PACIENTE')")
     public ResponseEntity<Patient> get(@PathVariable UUID id) {

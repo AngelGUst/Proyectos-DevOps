@@ -12,7 +12,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @RestController
@@ -63,9 +65,29 @@ public class AuthController {
         if (tenantIdStr != null && !tenantIdStr.isBlank()) {
             user = users.findByCorreoAndTenantId(email, UUID.fromString(tenantIdStr)).orElse(null);
         } else {
-            user = users.findByCorreo(email).orElse(null);
+            List<User> encontrados = users.findAllByCorreo(email);
+            if (encontrados.size() > 1) {
+                // Mismo correo en varias clínicas. Solo cuentan las cuentas activas cuya contraseña coincide,
+                // para no revelar a terceros en qué clínicas está registrado un correo.
+                List<User> validos = encontrados.stream()
+                        .filter(u -> u.isActivo() && encoder.matches(password, u.getPasswordHash()))
+                        .toList();
+                if (validos.isEmpty()) return ResponseEntity.status(401).body(Map.of("error","Credenciales inválidas"));
+                encontrados = validos;
+            }
+            if (encontrados.size() > 1) {
+                List<Map<String, Object>> clinicas = encontrados.stream()
+                        .map(u -> tenants.findById(u.getTenantId())
+                                .map(t -> Map.<String, Object>of("id", t.getId(), "nombre", t.getNombre()))
+                                .orElse(null))
+                        .filter(Objects::nonNull)
+                        .toList();
+                return ResponseEntity.status(409).body(Map.of("error", "Tu correo está en varias clínicas. Elige a cuál quieres entrar.", "clinicas", clinicas));
+            }
+            user = encontrados.isEmpty() ? null : encontrados.get(0);
         }
         if (user == null || !user.isActivo()) return ResponseEntity.status(401).body(Map.of("error","Credenciales inválidas"));
+        boolean clinicaActiva = tenants.findById(user.getTenantId()).map(t -> "ACTIVO".equals(t.getEstado())).orElse(false);
         if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(java.time.Instant.now()))
             return ResponseEntity.status(423).body(Map.of("error","Cuenta bloqueada"));
         if (!encoder.matches(password, user.getPasswordHash())) {
@@ -74,6 +96,7 @@ public class AuthController {
             users.save(user);
             return ResponseEntity.status(401).body(Map.of("error","Credenciales inválidas"));
         }
+        if (!clinicaActiva) return ResponseEntity.status(403).body(Map.of("error","La clínica está suspendida. Contacta al administrador de la plataforma."));
         user.setFailedAttempts(0);
         users.save(user);
 

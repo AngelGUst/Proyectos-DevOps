@@ -2,6 +2,7 @@ package com.medilink.config;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -28,6 +29,12 @@ public class ManejadorErrores {
             MethodArgumentTypeMismatchException.class})
     public ResponseEntity<Map<String, Object>> datosInvalidos(Exception ex) {
         return ResponseEntity.badRequest().body(Map.of("error", "Datos inválidos"));
+    }
+
+    /** Duplicados (CURP, RFC, correo en la misma clínica) o registros en uso. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> conflicto(DataIntegrityViolationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Ya existe un registro con esos datos o está en uso"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
