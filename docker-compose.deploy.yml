@@ -2,7 +2,8 @@
 # MediLink MX - Despliegue en el servidor (lo ejecuta Jenkins)
 #   docker compose -p medilink-<entorno> -f docker-compose.deploy.yml --env-file <.env> up -d
 # El .env sale de la credencial "Secret file" medilink-test-env o medilink-prod-env.
-# - Ningun contenedor publica puertos en el host: el proxy inverso los alcanza por la red red-proxy.
+# - Backend y frontend publican su puerto en el host (FRONT_PORT y BACK_PORT): el Nginx de
+#   ~/environment los alcanza por host.docker.internal:PUERTO. La red red-proxy se conserva.
 # - La base de datos es el MySQL compartido del servidor, conectado a la red red-mysql-2.
 # =====================================================================
 services:
@@ -21,6 +22,8 @@ services:
       STORAGE_PATH: ${ENV_STORAGE_PATH}
     volumes:
       - backendstorage:${ENV_STORAGE_PATH}
+    ports:
+      - "${BACK_PORT:?Define BACK_PORT, por ejemplo 8112 en test u 8102 en prod}:8080"
     networks:
       - red-proxy
       - red-mysql
@@ -36,6 +39,8 @@ services:
     container_name: ${ENTORNO}-medilink-frontend
     depends_on:
       - backend
+    ports:
+      - "${FRONT_PORT:?Define FRONT_PORT, por ejemplo 3112 en test o 3102 en prod}:80"
     networks:
       - red-proxy
     restart: unless-stopped
