@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { mensajeError } from '../services/errores';
 import { useAuth } from '../context/AuthContext';
 
 export default function RegisterTenant() {
@@ -16,7 +17,7 @@ export default function RegisterTenant() {
       await registerTenant(form);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.error || 'Error al registrar');
+      setError(mensajeError(err, 'Error al registrar'));
     }
   };
 
