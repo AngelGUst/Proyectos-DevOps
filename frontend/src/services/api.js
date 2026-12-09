@@ -16,7 +16,8 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (r) => r,
   (err) => {
-    if (err.response?.status === 401) {
+    // En /auth/login el 401 es "contraseña incorrecta": se muestra en el formulario, sin recargar.
+    if (err.response?.status === 401 && !err.config?.url?.startsWith('/auth/')) {
       localStorage.removeItem(TOKEN_KEY);
       window.location.href = `${import.meta.env.BASE_URL}login`;
     }

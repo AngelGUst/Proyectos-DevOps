@@ -6,5 +6,6 @@ import java.util.*;
 public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByCorreoAndTenantId(String correo, UUID tenantId);
     Optional<User> findByCorreo(String correo);
+    List<User> findAllByCorreo(String correo);
     List<User> findByTenantId(UUID tenantId);
 }

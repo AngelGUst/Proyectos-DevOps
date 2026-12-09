@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
+import { puede } from '../permisos';
+import { mensajeError } from '../services/errores';
 import { Plus, HeartPulse, FileText, Pill, ShieldCheck } from 'lucide-react';
 
 export default function PatientDetail() {
@@ -15,11 +18,13 @@ export default function PatientDetail() {
   const [notaForm, setNotaForm] = useState({ motivoConsulta: '', antecedentes: '', exploracion: '', diagnostico: '', plan: '', tratamiento: '' });
   const [signoForm, setSignoForm] = useState({ temperatura: '', presionSistolica: '', presionDiastolica: '', frecuenciaCardiaca: '', frecuenciaRespiratoria: '', saturacionO2: '', peso: '', talla: '' });
   const [passportCode, setPassportCode] = useState(null);
+  const [error, setError] = useState('');
 
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const { user } = useAuth();
   const load = async () => {
     const p = await api.get(`/patients/${id}`);
     setPatient(p.data);
+    if (!puede(user?.rol, 'verExpediente')) return;
     const e = await api.get(`/clinical/expediente/${id}`);
     setExpediente(e.data);
     if (e.data?.id) {
@@ -29,11 +34,14 @@ export default function PatientDetail() {
       setSignos(s.data);
     }
   };
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { load(); }, [id, user?.rol]);
 
   const crearNota = async (e) => {
     e.preventDefault();
-    await api.post('/clinical/notas', { expedienteId: expediente.id, autorId: user.id || '00000000-0000-0000-0000-000000000002', ...notaForm });
+    setError('');
+    try {
+      await api.post('/clinical/notas', { expedienteId: expediente.id, ...notaForm });
+    } catch (err) { setError(mensajeError(err, 'No se pudo guardar la nota')); return; }
     setShowNota(false);
     setNotaForm({ motivoConsulta: '', antecedentes: '', exploracion: '', diagnostico: '', plan: '', tratamiento: '' });
     load();
@@ -41,15 +49,21 @@ export default function PatientDetail() {
 
   const crearSigno = async (e) => {
     e.preventDefault();
-    await api.post('/clinical/signos', { expedienteId: expediente.id, tomadoPor: user.id || '00000000-0000-0000-0000-000000000002', ...signoForm });
+    setError('');
+    try {
+      await api.post('/clinical/signos', { expedienteId: expediente.id, ...signoForm });
+    } catch (err) { setError(mensajeError(err, 'No se pudieron guardar los signos')); return; }
     setShowSigno(false);
+    setSignoForm({ temperatura: '', presionSistolica: '', presionDiastolica: '', frecuenciaCardiaca: '', frecuenciaRespiratoria: '', saturacionO2: '', peso: '', talla: '' });
     load();
   };
 
   const generarPasaporte = async () => {
-    const tid = patient?.tenantId || localStorage.getItem('tenantId');
-    const r = await api.post('/passport/generate', { tenantOrigen: tid, pacienteId: id, usuarioId: user.id || '00000000-0000-0000-0000-000000000002' });
-    setPassportCode(r.data);
+    setError('');
+    try {
+      const r = await api.post('/passport/generate', { pacienteId: id });
+      setPassportCode(r.data);
+    } catch (err) { setError(mensajeError(err, 'No se pudo generar el pasaporte')); }
   };
 
   if (!patient) return <div>Cargando...</div>;
@@ -61,11 +75,13 @@ export default function PatientDetail() {
         <div className="text-sm text-muted mt-1">CURP: {patient.curp || '—'} · Tel: {patient.telefono || '—'} · Sangre: {patient.tipoSangre || '—'}</div>
         {patient.alergias && <div className="mt-2 text-sm"><span className="font-medium text-danger">Alergias:</span> {patient.alergias}</div>}
         {patient.medicamentosActuales && <div className="text-sm"><span className="font-medium">Medicamentos:</span> {patient.medicamentosActuales}</div>}
+        {puede(user?.rol, 'passport') && (
         <div className="mt-4 flex gap-2">
           <button onClick={generarPasaporte} className="flex items-center gap-2 bg-accent text-white px-4 py-2 rounded-lg text-sm hover:opacity-90">
             <ShieldCheck className="w-4 h-4" /> Generar pasaporte
           </button>
         </div>
+        )}
         {passportCode && (
           <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg">
             <div className="font-medium text-green-800">Código de pasaporte generado</div>
@@ -75,6 +91,8 @@ export default function PatientDetail() {
         )}
       </div>
 
+      {puede(user?.rol, 'verExpediente') && (<>
+      {error && <div role="alert" className="bg-red-50 border border-red-200 text-danger text-sm rounded-lg px-3 py-2 mb-4">{error}</div>}
       <div className="flex gap-2 mb-4">
         {['notas', 'signos'].map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-lg text-sm ${tab === t ? 'bg-primary text-white' : 'bg-white shadow'}`}>
@@ -85,10 +103,12 @@ export default function PatientDetail() {
 
       {tab === 'notas' && (
         <div>
+          {puede(user?.rol, 'crearNota') && (
           <button onClick={() => setShowNota(!showNota)} className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm mb-4">
             <Plus className="w-4 h-4" /> Nueva nota NOM-004
           </button>
-          {showNota && (
+          )}
+          {showNota && puede(user?.rol, 'crearNota') && (
             <form onSubmit={crearNota} className="bg-white rounded-xl shadow p-5 mb-4 space-y-3">
               {[
                 ['motivoConsulta', 'Motivo de consulta'],
@@ -131,10 +151,12 @@ export default function PatientDetail() {
 
       {tab === 'signos' && (
         <div>
+          {puede(user?.rol, 'registrarSignos') && (
           <button onClick={() => setShowSigno(!showSigno)} className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded-lg text-sm mb-4">
             <Plus className="w-4 h-4" /> Capturar signos vitales
           </button>
-          {showSigno && (
+          )}
+          {showSigno && puede(user?.rol, 'registrarSignos') && (
             <form onSubmit={crearSigno} className="bg-white rounded-xl shadow p-5 mb-4 grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 ['temperatura', 'Temperatura °C'],
@@ -189,6 +211,7 @@ export default function PatientDetail() {
           </div>
         </div>
       )}
+      </>)}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import Audit from './pages/Audit';
 import Admin from './pages/Admin';
 import PatientPortal from './pages/PatientPortal';
 import Reports from './pages/Reports';
+import { puede } from './permisos';
 
 function Protected({ children }) {
   const { user, loading } = useAuth();
@@ -19,20 +20,33 @@ function Protected({ children }) {
   return children;
 }
 
+// Solo muestra la página si el rol tiene permiso; si no, vuelve al inicio.
+function ConPermiso({ accion, children }) {
+  const { user } = useAuth();
+  if (!puede(user?.rol, accion)) return <Navigate to="/" replace />;
+  return children;
+}
+
+function Inicio() {
+  const { user } = useAuth();
+  if (user?.rol === 'PACIENTE') return <Navigate to="/portal" replace />;
+  return <Dashboard />;
+}
+
 export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<RegisterTenant />} />
-      <Route path="/portal/*" element={<PatientPortal />} />
+      <Route path="/portal/*" element={<Protected><PatientPortal /></Protected>} />
       <Route path="/" element={<Protected><Layout /></Protected>}>
-        <Route index element={<Dashboard />} />
-        <Route path="patients" element={<Patients />} />
-        <Route path="patients/:id" element={<PatientDetail />} />
-        <Route path="passport" element={<Passport />} />
-        <Route path="audit" element={<Audit />} />
-        <Route path="admin" element={<Admin />} />
-        <Route path="reports" element={<Reports />} />
+        <Route index element={<Inicio />} />
+        <Route path="patients" element={<ConPermiso accion="patients"><Patients /></ConPermiso>} />
+        <Route path="patients/:id" element={<ConPermiso accion="patients"><PatientDetail /></ConPermiso>} />
+        <Route path="passport" element={<ConPermiso accion="passport"><Passport /></ConPermiso>} />
+        <Route path="audit" element={<ConPermiso accion="audit"><Audit /></ConPermiso>} />
+        <Route path="admin" element={<ConPermiso accion="admin"><Admin /></ConPermiso>} />
+        <Route path="reports" element={<ConPermiso accion="reports"><Reports /></ConPermiso>} />
       </Route>
     </Routes>
   );

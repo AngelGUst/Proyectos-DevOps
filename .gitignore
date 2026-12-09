@@ -16,3 +16,6 @@ hs_err_pid*.log
 # Proyecto independiente (tiene su propio repositorio)
 pmng/
 pmng.zip
+# Documentos privados del despliegue (contienen contraseñas reales)
+LEEME.md
+PLAN-SEGURIDAD.md
