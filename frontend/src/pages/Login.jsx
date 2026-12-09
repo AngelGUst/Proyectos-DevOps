@@ -75,7 +75,7 @@ export default function Login() {
           <Link to="/register" className="text-primary hover:underline">Registrar nueva clínica</Link>
         </div>
 
-        <p className="mt-6 text-xs text-center text-muted">Versión 1.2 del sistema</p>
+        <p className="mt-6 text-xs text-center text-muted">Versión 1.2.2 del sistema</p>
       </div>
     </div>
   );
