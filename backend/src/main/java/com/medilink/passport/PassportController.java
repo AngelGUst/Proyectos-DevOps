@@ -5,9 +5,11 @@ import com.medilink.clinical.Expediente;
 import com.medilink.clinical.ExpedienteRepository;
 import com.medilink.clinical.NotaClinica;
 import com.medilink.clinical.NotaClinicaRepository;
-import com.medilink.config.TenantContext;
 import com.medilink.patient.Patient;
 import com.medilink.patient.PatientRepository;
+import com.medilink.security.Acceso;
+import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.security.MessageDigest;
@@ -16,22 +18,28 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/passport")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN_CLINICA','MEDICO')")
 public class PassportController {
     private final PasaporteRepository repo;
     private final PatientRepository patients;
     private final ExpedienteRepository expedientes;
     private final NotaClinicaRepository notas;
     private final AuditService audit;
+    private final Acceso acceso;
 
-    public PassportController(PasaporteRepository r, PatientRepository p, ExpedienteRepository e, NotaClinicaRepository n, AuditService a) {
-        this.repo = r; this.patients = p; this.expedientes = e; this.notas = n; this.audit = a;
+    public PassportController(PasaporteRepository r, PatientRepository p, ExpedienteRepository e, NotaClinicaRepository n,
+                              AuditService a, Acceso acceso) {
+        this.repo = r; this.patients = p; this.expedientes = e; this.notas = n; this.audit = a; this.acceso = acceso;
     }
 
     @PostMapping("/generate")
-    public ResponseEntity<?> generate(@RequestBody Map<String,Object> body) {
-        UUID tenantOrigen = UUID.fromString((String) body.get("tenantOrigen"));
-        UUID pacienteId = UUID.fromString((String) body.get("pacienteId"));
-        UUID usuarioId = UUID.fromString((String) body.get("usuarioId"));
+    public ResponseEntity<?> generate(@Valid @RequestBody GenerarPasaporteRequest body) {
+        Patient pat = patients.findById(body.pacienteId()).orElse(null);
+        if (pat == null) return ResponseEntity.status(404).body(Map.of("error","Paciente no encontrado"));
+        acceso.exigirTenant(pat.getTenantId());
+        UUID tenantOrigen = pat.getTenantId();
+        UUID pacienteId = pat.getId();
+        UUID usuarioId = acceso.usuarioId();
 
         // generate 8-digit code
         String code = String.format("%08d", new java.util.Random().nextInt(100000000));
@@ -47,7 +55,6 @@ public class PassportController {
         repo.save(p);
 
         // build payload snapshot
-        Patient pat = patients.findById(pacienteId).orElse(null);
         String payload = buildPayload(pat, tenantOrigen);
         p.setPayloadFhir(payload);
         repo.save(p);
@@ -57,10 +64,10 @@ public class PassportController {
     }
 
     @PostMapping("/consume")
-    public ResponseEntity<?> consume(@RequestBody Map<String,Object> body) {
-        String code = (String) body.get("codigo");
-        UUID tenantDestino = UUID.fromString((String) body.get("tenantDestino"));
-        UUID consumidoPor = UUID.fromString((String) body.get("consumidoPor"));
+    public ResponseEntity<?> consume(@Valid @RequestBody ConsumirPasaporteRequest body) {
+        String code = body.codigo();
+        UUID tenantDestino = acceso.tenant();
+        UUID consumidoPor = acceso.usuarioId();
 
         Pasaporte p = repo.findByCodigoHash(sha256(code)).orElse(null);
         if (p == null) return ResponseEntity.status(404).body(Map.of("error","Código inválido"));
@@ -104,9 +111,10 @@ public class PassportController {
     }
 
     @PostMapping("/{id}/confirmar")
-    public ResponseEntity<?> confirmar(@PathVariable UUID id, @RequestBody Map<String,Object> body) {
+    public ResponseEntity<?> confirmar(@PathVariable UUID id) {
         Pasaporte p = repo.findById(id).orElse(null);
         if (p == null) return ResponseEntity.notFound().build();
+        acceso.exigirTenant(p.getTenantDestino());
         if (!"CONSUMIDO".equals(p.getEstado())) return ResponseEntity.status(409).body(Map.of("error","Estado inválido"));
         // check 5 days
         if (p.getConsumidoEn().plusSeconds(5L*24*3600).isBefore(Instant.now())) {
@@ -116,42 +124,48 @@ public class PassportController {
         p.setEstado("CONFIRMADO");
         p.setConfirmadoEn(Instant.now());
         repo.save(p);
-        UUID uid = body.get("usuarioId") != null ? UUID.fromString((String) body.get("usuarioId")) : null;
+        UUID uid = acceso.usuarioId();
         audit.log(uid, "CONFIRM", "Pasaporte", id.toString(), "confirmado");
         return ResponseEntity.ok(Map.of("estado", p.getEstado()));
     }
 
     @PostMapping("/{id}/rechazar")
-    public ResponseEntity<?> rechazar(@PathVariable UUID id, @RequestBody Map<String,Object> body) {
+    public ResponseEntity<?> rechazar(@PathVariable UUID id) {
         Pasaporte p = repo.findById(id).orElse(null);
         if (p == null) return ResponseEntity.notFound().build();
+        acceso.exigirTenant(p.getTenantDestino());
         p.setEstado("RECHAZADO");
         repo.save(p);
         // mark copy inaccessible: delete patient copy? We'll keep but mark via audit; for MVP remove copy patient
         // (simplify: do nothing extra)
-        UUID uid = body.get("usuarioId") != null ? UUID.fromString((String) body.get("usuarioId")) : null;
+        UUID uid = acceso.usuarioId();
         audit.log(uid, "REJECT", "Pasaporte", id.toString(), "rechazado");
         return ResponseEntity.ok(Map.of("estado", p.getEstado()));
     }
 
     @PostMapping("/{id}/revocar")
-    public ResponseEntity<?> revocar(@PathVariable UUID id, @RequestBody Map<String,Object> body) {
+    public ResponseEntity<?> revocar(@PathVariable UUID id) {
         Pasaporte p = repo.findById(id).orElse(null);
         if (p == null) return ResponseEntity.notFound().build();
+        acceso.exigirTenant(p.getTenantOrigen());
         p.setEstado("REVOCADO");
         repo.save(p);
-        UUID uid = body.get("usuarioId") != null ? UUID.fromString((String) body.get("usuarioId")) : null;
+        UUID uid = acceso.usuarioId();
         audit.log(uid, "REVOKE", "Pasaporte", id.toString(), "revocado");
         return ResponseEntity.ok(Map.of("estado", p.getEstado()));
     }
 
     @GetMapping("/patient/{pacienteId}")
-    public List<Pasaporte> byPatient(@PathVariable UUID pacienteId) {
-        return repo.findByPacienteId(pacienteId);
+    public ResponseEntity<List<Pasaporte>> byPatient(@PathVariable UUID pacienteId) {
+        Patient pat = patients.findById(pacienteId).orElse(null);
+        if (pat == null) return ResponseEntity.notFound().build();
+        acceso.exigirTenant(pat.getTenantId());
+        return ResponseEntity.ok(repo.findByPacienteId(pacienteId));
     }
 
     @GetMapping("/tenant/{tenantId}")
     public List<Pasaporte> byTenant(@PathVariable UUID tenantId) {
+        acceso.exigirTenant(tenantId);
         return repo.findByTenantOrigen(tenantId);
     }
 

@@ -7,18 +7,22 @@ import com.medilink.clinical.NotaClinicaRepository;
 import com.medilink.config.TenantContext;
 import com.medilink.patient.Patient;
 import com.medilink.patient.PatientRepository;
+import com.medilink.security.Acceso;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
 @RestController
 @RequestMapping("/fhir")
+@PreAuthorize("hasAnyRole('SUPER_ADMIN','MEDICO')")
 public class FhirController {
     private final PatientRepository patients;
     private final ExpedienteRepository expedientes;
     private final NotaClinicaRepository notas;
+    private final Acceso acceso;
 
-    public FhirController(PatientRepository p, ExpedienteRepository e, NotaClinicaRepository n) {
-        this.patients = p; this.expedientes = e; this.notas = n;
+    public FhirController(PatientRepository p, ExpedienteRepository e, NotaClinicaRepository n, Acceso acceso) {
+        this.patients = p; this.expedientes = e; this.notas = n; this.acceso = acceso;
     }
 
     @GetMapping("/Patient")
@@ -35,12 +39,16 @@ public class FhirController {
     public Map<String,Object> getPatient(@PathVariable UUID id) {
         Patient p = patients.findById(id).orElse(null);
         if (p == null) return Map.of("resourceType","OperationOutcome","issue",List.of(Map.of("severity","error","code","not-found")));
+        acceso.exigirTenant(p.getTenantId());
         return toPatient(p);
     }
 
     @GetMapping("/Encounter")
     public Map<String,Object> encounters(@RequestParam UUID pacienteId) {
-        UUID tid = TenantContext.get();
+        Patient p = patients.findById(pacienteId).orElse(null);
+        if (p == null) return Map.of("resourceType","OperationOutcome","issue",List.of(Map.of("severity","error","code","not-found")));
+        acceso.exigirTenant(p.getTenantId());
+        UUID tid = p.getTenantId();
         Optional<Expediente> exp = expedientes.findByTenantIdAndPacienteId(tid, pacienteId);
         List<Map<String,Object>> entries = new ArrayList<>();
         if (exp.isPresent()) {
