@@ -34,10 +34,7 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-primary-dark to-primary p-4">
       <div className="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md">
         <div className="flex items-center gap-2 mb-6">
-          <Stethoscope className="w-8 h-8 text-primary" />
-          <h1 className="text-2xl font-bold text-primary-dark">MediLink MX</h1>
         </div>
-        <p className="text-muted mb-6">Expediente Clínico Electrónico</p>
         <form onSubmit={submit} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-1">Correo</label>
